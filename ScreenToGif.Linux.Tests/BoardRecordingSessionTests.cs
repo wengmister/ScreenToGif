@@ -438,6 +438,21 @@ public sealed class BoardRecordingSessionTests : IDisposable
     // ---- Failures --------------------------------------------------------------------------
 
     [Fact]
+    public void ARecordingLeftByACrashSurvivesTheNextLaunch()
+    {
+        var workspace = ProjectArchive.CreateWorkspace();
+        using var recording = new BoardRecording(workspace);
+        var frame = recording.NextFramePath;
+        File.WriteAllText(frame, "a frame of a drawing nobody handed over");
+
+        // Claim the workspace for a process that has long since exited.
+        File.WriteAllText(Path.Combine(workspace.RootPath, ".owner"), $"{int.MaxValue}|1");
+        ProjectArchive.ScavengeStaleWorkspaces();
+
+        Assert.True(File.Exists(frame));
+    }
+
+    [Fact]
     public void AFrameThatCannotBeWrittenPausesAndKeepsTheFramesAlreadyTaken()
     {
         var (session, _, sink, _) = Create();
