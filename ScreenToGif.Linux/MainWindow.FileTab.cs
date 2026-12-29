@@ -305,7 +305,7 @@ public partial class MainWindow
 
         var frameCount = recording.Frames.Count;
         await ReplaceActiveProjectAsync(recording, cancellationToken);
-        MarkClean();
+        UpdateDirtyState();
         SetStatus(frameCount == 1
             ? "Opened 1 recorded frame."
             : $"Opened {frameCount} recorded frames.");
