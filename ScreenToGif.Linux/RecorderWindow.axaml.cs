@@ -20,6 +20,7 @@ public partial class RecorderWindow : Window, ICaptureShellWindow
     private const double CommandBarHeight = 31;
 
     private readonly X11WindowInputRegion _inputRegion = new();
+    private MacClickThrough? _macClickThrough;
     private readonly DestructiveActionGuard _destructiveActions = new();
 
     private RecordingLoop? _loop;
@@ -81,6 +82,14 @@ public partial class RecorderWindow : Window, ICaptureShellWindow
             CaptureWidthInput.Value = CaptureHeightInput.Value = null;
             UpdateWaylandSourcePrompt();
         }
+        else if (OperatingSystem.IsMacOSVersionAtLeast(14))
+        {
+            _macClickThrough = new MacClickThrough(TryGetPlatformHandle()!.Handle, () =>
+            {
+                var origin = CaptureViewport.PointToScreen(default);
+                return new Rect(new Point(origin.X, origin.Y), CaptureViewport.Bounds.Size);
+            });
+        }
         else if (!X11ScreenSource.IsSupportedSession(TryGetPlatformHandle()?.HandleDescriptor,
                      Environment.GetEnvironmentVariable("XDG_SESSION_TYPE")))
         {
@@ -136,6 +145,7 @@ public partial class RecorderWindow : Window, ICaptureShellWindow
         _isClosed = true;
         _preparationCancellation?.Cancel();
         _inputRegion.Dispose();
+        _macClickThrough?.Dispose();
         await TearDownRecordingAsync();
     }
 
@@ -313,7 +323,7 @@ public partial class RecorderWindow : Window, ICaptureShellWindow
             }
             else
             {
-                source = new X11ScreenSource();
+                source = OperatingSystem.IsMacOS() ? new MacScreenSource() : new X11ScreenSource();
                 clock = new StopwatchRecordingClock();
             }
             cancellation.Token.ThrowIfCancellationRequested();
